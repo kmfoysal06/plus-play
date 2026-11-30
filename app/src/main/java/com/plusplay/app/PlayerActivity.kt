@@ -674,26 +674,31 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun loadSubtitles() {
         videoPath?.let { path ->
-            if(path.lastIndexOf('.') < 0) {
-                return;
+            if (path.startsWith("content://")) {
+                return
             }
-            var updatedPath:String? = null;
-            if(path.toString().startsWith("file:/")) {
-                updatedPath = Uri.parse(path.toString()).path.toString();
-            }else{
-                updatedPath = path.toString();
+
+            val updatedPath = if (path.startsWith("file:/")) {
+                Uri.parse(path).path ?: return
+            } else {
+                path
             }
-            val videoFile = File(updatedPath)
-            val subtitlePath = updatedPath.substring(0, updatedPath.lastIndexOf('.')) + ".srt"
+
+            val dotIndex = updatedPath.lastIndexOf('.')
+            if (dotIndex <= 0) {
+                return
+            }
+
+            val subtitlePath = updatedPath.substring(0, dotIndex) + ".srt"
             val subtitleFile = File(subtitlePath)
-            
+
             if (subtitleFile.exists()) {
                 try {
                     val content = subtitleFile.readText()
                     subtitles = parseSubtitles(content)
                     if (subtitles.isNotEmpty()) {
-                        subtitleText.visibility = View.VISIBLE
-                        currentSubtitlePath = subtitlePath
+    			subtitleText.visibility = View.VISIBLE
+    			currentSubtitlePath = subtitlePath
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -771,6 +776,13 @@ class PlayerActivity : AppCompatActivity() {
     
     private fun loadVideoAtIndex(index: Int) {
         playlist?.get(index)?.let { video ->
+            // save current video position
+            val currentPos = videoView.currentPosition
+            if (currentPos > 0) {
+                savePosition(currentPos)
+                saveWasPlaying(isPlaying)
+            }
+
             videoPath = video.path
             videoTitle.text = video.name
             
@@ -921,9 +933,13 @@ class PlayerActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // Save state when system kills the activity (e.g., Bluetooth, low memory)
-        outState.putString(STATE_VIDEO_PATH, videoPath)
-        outState.putInt(STATE_VIDEO_POSITION, videoView.currentPosition)
-        outState.putBoolean(STATE_WAS_PLAYING, isPlaying)
+
+        val currentPos = videoView.currentPosition
+        if (currentPos > 0) {
+            outState.putString(STATE_VIDEO_PATH, videoPath)
+            outState.putInt(STATE_VIDEO_POSITION, currentPos)
+            outState.putBoolean(STATE_WAS_PLAYING, isPlaying)
+        }
     }
     
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -944,9 +960,8 @@ class PlayerActivity : AppCompatActivity() {
     
     override fun onDestroy() {
         super.onDestroy()
-        // Only clear saved position if user is intentionally exiting
-        // Don't clear if system is killing the activity (e.g., Bluetooth, rotation)
-        if (isUserExiting || isFinishing) {
+        
+        if (isFinishing) {
             clearSavedPosition()
         }
         videoView.stopPlayback()
