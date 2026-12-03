@@ -1,1 +1,2 @@
 - Fixed minor bugs
+- Enable open with for this player for video files

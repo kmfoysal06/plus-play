@@ -142,15 +142,14 @@ class PlayerActivity : AppCompatActivity() {
         
         Log.d("PLUSPLAY", "PlusPlay Debugger" + videoPath)
 
-        if (videoPath == null) {
-            if(intent.action == Intent.ACTION_VIEW) {
-                videoPath = intent.data?.toString()
+        if (videoPath == null && intent.action == Intent.ACTION_VIEW) {
+             videoPath = intent.data?.toString()
+             Log.d("PLUSPLAY", "PlusPlay Debugger 1" + videoPath)
+        }
 
-                Log.d("PLUSPLAY", "PlusPlay Debugger 1" + videoPath)
-            }else{
-                finish()
-                return
-            }
+        if(videoPath == null) {
+            finish()
+            return
         }
         
         setVideoTitle()
@@ -190,20 +189,26 @@ class PlayerActivity : AppCompatActivity() {
          val projection = arrayOf(OpenableColumns.DISPLAY_NAME);
 
          val cr = getApplicationContext().getContentResolver();
-         val metaCursor = cr.query(uri, projection, null, null, null);
-         if (metaCursor != null) {
-             try {
-                 if (metaCursor.moveToFirst()) {
-                     val index = metaCursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                     if (index != -1) {
-                        val path = metaCursor.getString(index)
-                        return path;
-                      }
+         try {
+            val metaCursor = cr.query(uri, projection, null, null, null);
+
+            if (metaCursor != null) {
+                 try {
+                     if (metaCursor.moveToFirst()) {
+                         val index = metaCursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                         if (index != -1) {
+                            val path = metaCursor.getString(index) ?: "Unknown";
+                            return path;
+                          }
+                     }
+                 } finally {
+                     metaCursor.close();
                  }
-             } finally {
-                 metaCursor.close();
              }
+         } catch (e: Exception) {
+            
          }
+         
          return "Unknown";
     }
     
@@ -248,6 +253,9 @@ class PlayerActivity : AppCompatActivity() {
         // Settings button
         btnSettings.setOnClickListener { toggleSettingsDropdown() }
         
+         if (intent.action == Intent.ACTION_VIEW) {
+            settingCurrentDirSubtitle.visibility = View.GONE;
+         }
         // Settings - Subtitle from current directory
         settingCurrentDirSubtitle.setOnClickListener {
             settingsDropdown.visibility = View.GONE
@@ -316,8 +324,17 @@ class PlayerActivity : AppCompatActivity() {
     
     private fun showCurrentDirectorySubtitles() {
         videoPath?.let { path ->
-            val videoFile = File(path)
+            var updatedPath:String? = null;
+            if(path.toString().startsWith("file:/")) {
+                updatedPath = Uri.parse(path.toString()).path.toString();
+            }else{
+                updatedPath = path.toString();
+            }
+
+            val videoFile = File(updatedPath)
             val directory = videoFile.parentFile
+
+            
             
             if (directory != null && directory.exists()) {
                 // Find all .srt files in the same directory
@@ -660,8 +677,14 @@ class PlayerActivity : AppCompatActivity() {
             if(path.lastIndexOf('.') < 0) {
                 return;
             }
-            val videoFile = File(path)
-            val subtitlePath = path.substring(0, path.lastIndexOf('.')) + ".srt"
+            var updatedPath:String? = null;
+            if(path.toString().startsWith("file:/")) {
+                updatedPath = Uri.parse(path.toString()).path.toString();
+            }else{
+                updatedPath = path.toString();
+            }
+            val videoFile = File(updatedPath)
+            val subtitlePath = updatedPath.substring(0, updatedPath.lastIndexOf('.')) + ".srt"
             val subtitleFile = File(subtitlePath)
             
             if (subtitleFile.exists()) {
@@ -1003,6 +1026,9 @@ class PlayerActivity : AppCompatActivity() {
     }
     
     private fun updateRecentVideos() {
+         if(intent.action == Intent.ACTION_VIEW) {
+             return;
+         }
         videoPath?.let { path ->
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val editor = prefs.edit()
