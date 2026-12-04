@@ -1,6 +1,8 @@
 package com.plusplay.app
 
 import android.app.Activity
+import android.provider.OpenableColumns
+import android.util.Log
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -137,10 +139,18 @@ class PlayerActivity : AppCompatActivity() {
         videoPath = intent.getStringExtra("VIDEO_PATH")
         playlist = intent.getParcelableArrayListExtra("PLAYLIST")
         currentVideoIndex = intent.getIntExtra("VIDEO_INDEX", 0)
+        
+        Log.d("PLUSPLAY", "PlusPlay Debugger" + videoPath)
 
         if (videoPath == null) {
-            finish()
-            return
+            if(intent.action == Intent.ACTION_VIEW) {
+                videoPath = intent.data?.toString()
+
+                Log.d("PLUSPLAY", "PlusPlay Debugger 1" + videoPath)
+            }else{
+                finish()
+                return
+            }
         }
         
         setVideoTitle()
@@ -174,13 +184,44 @@ class PlayerActivity : AppCompatActivity() {
         settingCurrentDirSubtitle = findViewById(R.id.settingCurrentDirSubtitle)
         settingExternalSubtitle = findViewById(R.id.settingExternalSubtitle)
     }
+    private fun uriToPath(uri: String): String {
+        val uri:Uri = Uri.parse(uri);
+
+         val projection = arrayOf(OpenableColumns.DISPLAY_NAME);
+
+         val cr = getApplicationContext().getContentResolver();
+         val metaCursor = cr.query(uri, projection, null, null, null);
+         if (metaCursor != null) {
+             try {
+                 if (metaCursor.moveToFirst()) {
+                     val index = metaCursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                     if (index != -1) {
+                        val path = metaCursor.getString(index)
+                        return path;
+                      }
+                 }
+             } finally {
+                 metaCursor.close();
+             }
+         }
+         return "Unknown";
+    }
     
     private fun setVideoTitle() {
         videoPath?.let { path ->
-            val file = File(path)
-            videoTitle.text = file.name
+            var filename:String? = null;
+            if(path.startsWith("content://")) {
+                val path2 = uriToPath(path);
+                filename = path2.toString();
+            }else{
+                val file = File(path)
+                filename = file.name?.toString();
+            }
+            videoTitle.text = filename
         }
     }
+
+
     
     private fun setupControls() {
         // Play/Pause buttons
@@ -546,6 +587,9 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun setupVideoView() {
         val uri = Uri.parse(videoPath)
+
+        Log.d("PLUSPLAY", "PlusPlay Debugger 2" + uri)
+
         videoView.setVideoURI(uri)
         
         videoView.setOnPreparedListener { mediaPlayer ->
@@ -561,6 +605,10 @@ class PlayerActivity : AppCompatActivity() {
             val savedPosition = getSavedPosition()
             if (savedPosition > 0 && savedPosition < duration - 5000) { // At least 5 seconds before end
                 showResumeDialog(savedPosition)
+
+                videoView.pause()
+                isPlaying = false
+                updatePlayPauseButton()
             } else {
                 // Start playback normally
                 mediaPlayer.start()
@@ -609,6 +657,9 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun loadSubtitles() {
         videoPath?.let { path ->
+            if(path.lastIndexOf('.') < 0) {
+                return;
+            }
             val videoFile = File(path)
             val subtitlePath = path.substring(0, path.lastIndexOf('.')) + ".srt"
             val subtitleFile = File(subtitlePath)
