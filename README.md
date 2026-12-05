@@ -79,6 +79,9 @@ app/
    - **Double-tap center**: Play/Pause
    - **Single tap**: Show/hide controls
 
+## Donate
+[![Donate](https://shields.io)](https://paypal.me)
+
 ## License
 
 This project is open source and available under the MIT License.
