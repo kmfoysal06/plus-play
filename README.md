@@ -80,7 +80,7 @@ app/
    - **Single tap**: Show/hide controls
 
 ## Donate
-[![Donate](https://shields.io)](https://paypal.me)
+[![Donate](https://shields.io)](https://patreon.com/kmfoysal06)
 
 ## License
 
